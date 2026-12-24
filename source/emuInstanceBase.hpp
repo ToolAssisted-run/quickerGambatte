@@ -76,7 +76,7 @@ class EmuInstanceBase
     MetroHash128 hash;
     
     //  Getting RAM pointer and size
-    //hash.Update(_memoryAreas.wram, _memorySizes.wram);
+    hash.Update(_memoryAreas.wram, _memorySizes.wram);
     hash.Update(_memoryAreas.vram, _memorySizes.vram);
 
     jaffarCommon::hash::hash_t result;

@@ -35,9 +35,6 @@ ${baseExecutable} ${script} --hashOutputFile ${baseHashFile}.simple ${testerArgs
 # Running script on new MGBA (Simple)
 ${newExecutable} ${script} --hashOutputFile ${newHashFile}.simple ${testerArgs} --cycleType Simple
 
-# Running script on base MGBA (Rerecord)
-${newExecutable} ${script} --hashOutputFile ${baseHashFile}.rerecord ${testerArgs} --cycleType Rerecord
-
 # Running script on new MGBA (Rerecord)
 ${newExecutable} ${script} --hashOutputFile ${newHashFile}.rerecord ${testerArgs} --cycleType Rerecord
 set +x
@@ -45,7 +42,6 @@ set +x
 # Comparing hashes
 baseHash=`cat ${baseHashFile}.simple`
 newHashSimple=`cat ${newHashFile}.simple`
-baseHashRerecord=`cat ${newHashFile}.rerecord`
 newHashRerecord=`cat ${newHashFile}.rerecord`
 
 # Removing temporary files
@@ -54,17 +50,16 @@ rm -f ${baseHashFile}.simple ${newHashFile}.simple ${newHashFile}.rerecord
 # Compare hashes (Simple)
 if [ "${baseHash}" = "${newHashSimple}" ]; then
  echo "[] Simple Test Passed"
- exit 0
 else
  echo "[] Simple Test Failed"
- exit -1
+ exit 1
 fi
 
-# Compare hashes (Rerecord)
-if [ "${baseHashRerecord}" = "${newHashRerecord}" ]; then
+# Compare hashes (Rerecord): saving and reloading on every input must not change the result
+if [ "${newHashSimple}" = "${newHashRerecord}" ]; then
  echo "[] Rerecord Test Passed"
  exit 0
 else
  echo "[] Rerecord Test Failed"
- exit -1
+ exit 1
 fi
