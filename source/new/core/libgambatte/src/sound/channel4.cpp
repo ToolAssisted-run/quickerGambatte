@@ -95,6 +95,37 @@ inline void Channel4::Lfsr::event() {
 	backupCounter_ = counter_;
 }
 
+// Same result as calling event() until counter_ > cc. updateBackupCounter() is not used for this, as
+// its 15-bit steps get bit 14 wrong from the 15th shift on.
+void Channel4::Lfsr::skipTo(unsigned long const cc) {
+	if (counter_ > cc)
+		return;
+
+	unsigned long const period = toPeriod(nr3_);
+	unsigned long n = (cc - counter_) / period + 1;
+	counter_ += n * period;
+	backupCounter_ = counter_;
+	if (nr3_ >= 0xE * (1u * psg_nr43_s & -psg_nr43_s))
+		return;
+
+	if (nr3_ & psg_nr43_7biten) {
+		for (; n > 6; n -= 6) {
+			unsigned const xored = (reg_ << 1 ^ reg_) & 0x7E;
+			reg_ = (reg_ >> 6 & ~0x7Eu) | xored | xored << 8;
+		}
+
+		unsigned const xored = ((reg_ ^ reg_ >> 1) << (7 - n)) & 0x7F;
+		reg_ = (reg_ >> n & ~(0x80u - (0x80 >> n))) | xored | xored << 8;
+	} else {
+		for (; n >= 15; n -= 15) {
+			reg_ ^= reg_ >> 1;
+			reg_ ^= reg_ << 14 & 0x4000;
+		}
+
+		reg_ = reg_ >> n | (((reg_ ^ reg_ >> 1) << (15 - n)) & 0x7FFF);
+	}
+}
+
 bool Channel4::Lfsr::isHighState(unsigned long const cc) {
 	updateBackupCounter(cc);
 	return ~reg_ & 1;
@@ -246,6 +277,16 @@ void Channel4::loadState(SaveState const &state) {
 void Channel4::update(uint_least32_t *buf, unsigned long const soBaseVol, unsigned long cc, unsigned long const end) {
 	unsigned long const outBase = envelopeUnit_.dacIsOn() ? soBaseVol & soMask_ : 0;
 	unsigned long const outLow = outBase * -15;
+
+	// No buffer: run only the events that software can observe, without making samples.
+	while (!buf && cc < end) {
+		cc = std::min(nextEventUnit_->counter(), end);
+		lfsr_.skipTo(cc);
+		if (nextEventUnit_->counter() == cc) {
+			nextEventUnit_->event();
+			setEvent();
+		}
+	}
 
 	while (cc < end) {
 		unsigned long const outHigh = outBase * (envelopeUnit_.getVolume() * 2l - 15);

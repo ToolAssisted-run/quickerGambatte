@@ -131,8 +131,9 @@ void PSG::loadState(SaveState const &state) {
 
 inline void PSG::accumulateChannels(unsigned long const cycles) {
 	unsigned long const cc = cycleCounter_;
-	uint_least32_t *const buf = buffer_ + bufferPos_;
-	std::memset(buf, 0, cycles * sizeof *buf);
+	uint_least32_t *const buf = speedupFlags_ & GB::NO_SOUND ? 0 : buffer_ + bufferPos_;
+	if (buf)
+		std::memset(buf, 0, cycles * sizeof *buf);
 	ch1_.update(buf, soVol_, cc, cc + cycles);
 	ch2_.update(buf, soVol_, cc, cc + cycles);
 	ch3_.update(buf, soVol_, cc, cc + cycles);
@@ -144,10 +145,9 @@ void PSG::generateSamples(unsigned long const cpuCc, bool const doubleSpeed) {
 	unsigned long const cycles = (cpuCc - lastUpdate_) >> (1 + doubleSpeed);
 	lastUpdate_ += cycles << (1 + doubleSpeed);
 
-	if (!(speedupFlags_ & GB::NO_SOUND)) {
-		if (cycles)
-			accumulateChannels(cycles);
-	}
+	// NO_SOUND skips the samples, not the channels: games can read their status back (NR52, PCM12, wave RAM).
+	if (cycles)
+		accumulateChannels(cycles);
 
 	bufferPos_ += cycles;
 }
@@ -158,6 +158,10 @@ void PSG::resetCounter(unsigned long newCc, unsigned long oldCc, bool doubleSpee
 }
 
 std::size_t PSG::fillBuffer() {
+	// No samples were generated, so there is nothing to integrate.
+	if (speedupFlags_ & GB::NO_SOUND)
+		return bufferPos_;
+
 	uint_least32_t sum = rsum_;
 	uint_least32_t *b = buffer_;
 	std::size_t n = bufferPos_;
