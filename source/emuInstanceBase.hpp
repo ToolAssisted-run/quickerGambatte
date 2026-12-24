@@ -229,7 +229,11 @@ class EmuInstanceBase
 
   size_t getEmulatorStateSize()
   {
+#ifdef QUICKERGAMBATTE_FAST_STATE
+    return _emu->fastStateSize();
+#else
     return (size_t)_emu->saveState(nullptr, 0, nullptr);
+#endif
   }
 
   void enableStateBlock(const std::string& block) 
@@ -258,15 +262,23 @@ class EmuInstanceBase
   
   void serializeState(jaffarCommon::serializer::Base& s) const
   {
-    // VFile* vf;
+#ifdef QUICKERGAMBATTE_FAST_STATE
+    // Straight from emulator memory into the state database, with no copy in between
+    _emu->saveFastState([](void* ctx, const void* data, size_t size) { static_cast<jaffarCommon::serializer::Base*>(ctx)->push(data, size); }, &s);
+#else
     _emu->saveState(nullptr, 0, (char*)_dummyStateData);
     s.push(_dummyStateData, _stateSize);
+#endif
   }
 
   void deserializeState(jaffarCommon::deserializer::Base& d) 
   {
+#ifdef QUICKERGAMBATTE_FAST_STATE
+    _emu->loadFastState([](void* ctx, void* data, size_t size) { static_cast<jaffarCommon::deserializer::Base*>(ctx)->pop(data, size); }, &d);
+#else
     d.pop(_dummyStateData, _stateSize);
     _emu->loadState((char*)_dummyStateData, _stateSize);
+#endif
   }
 
   size_t getVideoBufferSize() const { return _videoBufferSize; }

@@ -168,6 +168,19 @@ void Memory::loadState(SaveState const &state) {
 		std::fill_n(cart_.vramdata() + vrambank_size(), vrambank_size(), 0);
 }
 
+Memory::FrameEnd Memory::frameEnd(unsigned long const cc) const {
+	FrameEnd const end = { static_cast<long long>(intreq_.eventTime(intevent_blit)) - static_cast<long long>(cc), blanklcd_ };
+	return end;
+}
+
+void Memory::setFrameEnd(FrameEnd end, unsigned long const cc) {
+	if (end.cyclesLeft < 0 && static_cast<unsigned long>(-end.cyclesLeft) > cc)
+		end.cyclesLeft += lcd_cycles_per_frame << isDoubleSpeed(); // as setEndtime() is about to do
+
+	intreq_.setEventTime<intevent_blit>(static_cast<unsigned long>(static_cast<long long>(cc) + end.cyclesLeft));
+	blanklcd_ = end.blank;
+}
+
 void Memory::setEndtime(unsigned long cc, unsigned long inc) {
 	if (intreq_.eventTime(intevent_blit) <= cc) {
 		intreq_.setEventTime<intevent_blit>(intreq_.eventTime(intevent_blit)

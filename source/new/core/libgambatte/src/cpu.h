@@ -31,6 +31,8 @@ public:
 	void setStatePtrs(SaveState &state);
 	void saveState(SaveState &state);
 	void loadState(SaveState const &state);
+	Memory::FrameEnd frameEnd() const { return mem_.frameEnd(cycleCounter_); }
+	void setFrameEnd(Memory::FrameEnd const &end) { mem_.setFrameEnd(end, cycleCounter_); }
 	void setLayers(unsigned mask) { mem_.setLayers(mask); }
 	unsigned getSavedataLength() { return mem_.getSavedataLength(); }
 	void loadSavedata(char const *data) { mem_.loadSavedata(data, cycleCounter_); }

@@ -49,6 +49,11 @@ public:
 	void setStatePtrs(SaveState &state);
 	unsigned long saveState(SaveState &state, unsigned long cc);
 	void loadState(SaveState const &state);
+	// When the current frame ends. SaveState lacks this: loadState() can only guess it while the LCD is off
+	// or was just switched on, which moves every later runFor() boundary.
+	struct FrameEnd { long long cyclesLeft, blank; };
+	FrameEnd frameEnd(unsigned long cc) const;
+	void setFrameEnd(FrameEnd end, unsigned long cc);
 	void loadSavedata(unsigned long const cc) { cart_.loadSavedata(cc); }
 	void saveSavedata(unsigned long const cc) { cart_.saveSavedata(cc); }
 	unsigned getSavedataLength() { return cart_.getSavedataLength(); }
