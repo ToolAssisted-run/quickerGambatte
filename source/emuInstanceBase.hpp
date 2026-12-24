@@ -86,8 +86,8 @@ class EmuInstanceBase
 
   void initialize()
   {
-    // Setting speedup flag
-    _emu->setSpeedupFlags(gambatte::GB::SpeedupFlag::NO_SOUND);
+    // Rendering starts disabled. This only skips pixel output: PPU timing is still emulated.
+    disableRendering();
 
     // Rom loading flags
     int romLoadFlags = 0;
@@ -207,7 +207,8 @@ class EmuInstanceBase
   void disableRendering()
   {
     _renderingEnabled = false;
-    _emu->setSpeedupFlags(gambatte::GB::SpeedupFlag::NO_SOUND | gambatte::GB::SpeedupFlag::NO_VIDEO | gambatte::GB::SpeedupFlag::NO_PPU_CALL);
+    // NO_PPU_CALL is left out on purpose: it breaks LCD interrupts, so results stop matching the real game
+    _emu->setSpeedupFlags(gambatte::GB::SpeedupFlag::NO_SOUND | gambatte::GB::SpeedupFlag::NO_VIDEO);
   }
 
   void updateRenderer()
