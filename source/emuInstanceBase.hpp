@@ -76,7 +76,7 @@ class EmuInstanceBase
     MetroHash128 hash;
     
     //  Getting RAM pointer and size
-    //hash.Update(_memoryAreas.wram, _memorySizes.wram);
+    hash.Update(_memoryAreas.wram, _memorySizes.wram);
     hash.Update(_memoryAreas.vram, _memorySizes.vram);
 
     jaffarCommon::hash::hash_t result;
@@ -86,8 +86,8 @@ class EmuInstanceBase
 
   void initialize()
   {
-    // Setting speedup flag
-    _emu->setSpeedupFlags(gambatte::GB::SpeedupFlag::NO_SOUND);
+    // Rendering starts disabled. This only skips pixel output: PPU timing is still emulated.
+    disableRendering();
 
     // Rom loading flags
     int romLoadFlags = 0;
@@ -96,7 +96,7 @@ class EmuInstanceBase
     bool systemTypeRecognized = false;
     if (_systemType == "Gameboy") { systemTypeRecognized = true; }
     if (_systemType == "Gameboy Color") { romLoadFlags |= gambatte::GB::LoadFlag::CGB_MODE; systemTypeRecognized = true; }
-    if (_systemType == "Gameboy Advance") { romLoadFlags |= gambatte::GB::LoadFlag::GBA_FLAG; systemTypeRecognized = true; }
+    if (_systemType == "Gameboy Advance") { romLoadFlags |= gambatte::GB::LoadFlag::CGB_MODE | gambatte::GB::LoadFlag::GBA_FLAG; systemTypeRecognized = true; }
     if (systemTypeRecognized == false) JAFFAR_THROW_LOGIC("Could not recognize system type: %s\n", _systemType.c_str());
 
     // Set input getter
@@ -207,7 +207,8 @@ class EmuInstanceBase
   void disableRendering()
   {
     _renderingEnabled = false;
-    _emu->setSpeedupFlags(gambatte::GB::SpeedupFlag::NO_SOUND | gambatte::GB::SpeedupFlag::NO_VIDEO | gambatte::GB::SpeedupFlag::NO_PPU_CALL);
+    // NO_PPU_CALL is left out on purpose: it breaks LCD interrupts, so results stop matching the real game
+    _emu->setSpeedupFlags(gambatte::GB::SpeedupFlag::NO_SOUND | gambatte::GB::SpeedupFlag::NO_VIDEO);
   }
 
   void updateRenderer()
@@ -229,7 +230,11 @@ class EmuInstanceBase
 
   size_t getEmulatorStateSize()
   {
+#ifdef QUICKERGAMBATTE_FAST_STATE
+    return _emu->fastStateSize();
+#else
     return (size_t)_emu->saveState(nullptr, 0, nullptr);
+#endif
   }
 
   void enableStateBlock(const std::string& block) 
@@ -258,15 +263,23 @@ class EmuInstanceBase
   
   void serializeState(jaffarCommon::serializer::Base& s) const
   {
-    // VFile* vf;
+#ifdef QUICKERGAMBATTE_FAST_STATE
+    // Straight from emulator memory into the state database, with no copy in between
+    _emu->saveFastState([](void* ctx, const void* data, size_t size) { static_cast<jaffarCommon::serializer::Base*>(ctx)->push(data, size); }, &s);
+#else
     _emu->saveState(nullptr, 0, (char*)_dummyStateData);
     s.push(_dummyStateData, _stateSize);
+#endif
   }
 
   void deserializeState(jaffarCommon::deserializer::Base& d) 
   {
+#ifdef QUICKERGAMBATTE_FAST_STATE
+    _emu->loadFastState([](void* ctx, void* data, size_t size) { static_cast<jaffarCommon::deserializer::Base*>(ctx)->pop(data, size); }, &d);
+#else
     d.pop(_dummyStateData, _stateSize);
     _emu->loadState((char*)_dummyStateData, _stateSize);
+#endif
   }
 
   size_t getVideoBufferSize() const { return _videoBufferSize; }

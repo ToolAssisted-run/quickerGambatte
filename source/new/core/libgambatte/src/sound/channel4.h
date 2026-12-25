@@ -65,6 +65,7 @@ private:
 		void disableMaster() { killCounter(); master_ = false; reg_ = 0x7FFF; }
 		void killCounter() { counter_ = counter_disabled; }
 		void reviveCounter(unsigned long cc);
+		void skipTo(unsigned long cc);
 		template<bool isReader>void SyncState(NewState *ns);
 
 	private:

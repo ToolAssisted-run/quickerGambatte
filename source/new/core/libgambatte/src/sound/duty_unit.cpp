@@ -96,6 +96,14 @@ void DutyUnit::event() {
 	inc_ = inc[duty_][high_];
 }
 
+// same result as calling event() until counter_ > cc
+void DutyUnit::skipTo(unsigned long const cc) {
+	if (counter_ <= cc) {
+		updatePos(cc);
+		setCounter();
+	}
+}
+
 bool DutyUnit::isHighState(unsigned long const cc) const {
 	bool high = high_;
 	if (cc >= nextPosUpdate_) {

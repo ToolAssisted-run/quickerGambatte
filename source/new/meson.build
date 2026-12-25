@@ -74,6 +74,7 @@ quickerGambatteIncludeDirs = [
 
 quickerGambatteCompileArgs = [
 	  '-DHAVE_STDINT_H',
+	  '-DQUICKERGAMBATTE_FAST_STATE',
 			'-Wno-deprecated-enum-enum-conversion',
 			'-Wno-deprecated-declarations'
 

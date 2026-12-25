@@ -417,6 +417,84 @@ bool GB::loadState(char const *stateBuf, std::size_t size) {
 	return false;
 }
 
+namespace {
+
+// Calls f on every array that a SaveState points at. Any Ptr added to SaveState must be listed here.
+template<class F>
+void forEachStateArray(SaveState &s, F &f) {
+	f(s.mem.vram); f(s.mem.sram); f(s.mem.wram); f(s.mem.ioamhram);
+	f(s.mem.sgb.systemTilemap); f(s.mem.sgb.tilemap);
+	f(s.mem.sgb.systemTileColors); f(s.mem.sgb.tileColors);
+	f(s.mem.sgb.systemColors); f(s.mem.sgb.colors);
+	f(s.mem.sgb.systemAttributes); f(s.mem.sgb.attributes);
+	f(s.mem.sgb.systemTiles); f(s.mem.sgb.tiles);
+	f(s.mem.sgb.packet); f(s.mem.sgb.command); f(s.mem.sgb.frameBuf);
+	f(s.mem.sgb.spcState); f(s.mem.sgb.soundControl);
+	f(s.ppu.dmgColorsBgr15); f(s.ppu.bgpData); f(s.ppu.objpData);
+	f(s.ppu.oamReaderBuf); f(s.ppu.oamReaderSzbuf);
+	f(s.spu.ch3.waveRam); f(s.huc3.io); f(s.camera.matrix);
+}
+
+struct ArraySizes {
+	std::size_t total;
+	template<class T> void operator()(SaveState::Ptr<T> &p) { total += p.size() * sizeof(T); }
+};
+
+struct ArrayWrite {
+	GB::StateWriter write;
+	void *ctx;
+	template<class T> void operator()(SaveState::Ptr<T> &p) { write(ctx, p.get(), p.size() * sizeof(T)); }
+};
+
+struct ArrayRead {
+	GB::StateReader read;
+	void *ctx;
+	template<class T> void operator()(SaveState::Ptr<T> &p) { read(ctx, const_cast<T *>(p.get()), p.size() * sizeof(T)); }
+};
+
+struct ClearPtr {
+	template<class T> void operator()(SaveState::Ptr<T> &p) { p = SaveState::Ptr<T>(); }
+};
+
+}
+
+std::size_t GB::fastStateSize() {
+	SaveState state = SaveState();
+	p_->cpu.setStatePtrs(state);
+	ArraySizes sizes = { sizeof state + sizeof(Memory::FrameEnd) };
+	forEachStateArray(state, sizes);
+	return sizes.total;
+}
+
+void GB::saveFastState(StateWriter const write, void *const ctx) {
+	SaveState state = SaveState();
+	p_->cpu.setStatePtrs(state);
+	p_->cpu.saveState(state);
+
+	SaveState arrays = state;
+	ClearPtr clear; // keep addresses out of the state, so equal states have equal bytes
+	forEachStateArray(state, clear);
+	write(ctx, &state, sizeof state);
+	Memory::FrameEnd const end = p_->cpu.frameEnd();
+	write(ctx, &end, sizeof end);
+	ArrayWrite out = { write, ctx };
+	forEachStateArray(arrays, out);
+}
+
+void GB::loadFastState(StateReader const read, void *const ctx) {
+	SaveState state;
+	read(ctx, &state, sizeof state);
+	Memory::FrameEnd end;
+	read(ctx, &end, sizeof end);
+	p_->cpu.setStatePtrs(state); // point at this instance's memory
+	state.cpu.cycleCounter &= 0x7FFFFFFF; // as in StateSaver::loadState
+	state.spu.cycleCounter &= 0x7FFFFFFF;
+	ArrayRead in = { read, ctx };
+	forEachStateArray(state, in);
+	p_->cpu.loadState(state);
+	p_->cpu.setFrameEnd(end);
+}
+
 void GB::selectState(int n) {
 	n -= (n / 10) * 10;
 	p_->stateNo = n < 0 ? n + 10 : n;

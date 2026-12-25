@@ -160,7 +160,7 @@ void Channel3::updateWaveCounter(unsigned long const cc) {
 void Channel3::update(uint_least32_t *buf, unsigned long const soBaseVol, unsigned long cc, unsigned long const end) {
 	unsigned long const outBase = nr0_ ? soBaseVol & soMask_ : 0;
 
-	if (outBase && rshift_ != 4) {
+	if (buf && outBase && rshift_ != 4) {
 		while (std::min(waveCounter_, lengthCounter_.counter()) <= end) {
 			unsigned pos = wavePos_;
 			unsigned const period = toPeriod(nr3_, nr4_), rsh = rshift_;
@@ -208,9 +208,11 @@ void Channel3::update(uint_least32_t *buf, unsigned long const soBaseVol, unsign
 			cc = end;
 		}
 	} else {
-		unsigned long const out = outBase * -15;
-		*buf += out - prevOut_;
-		prevOut_ = out;
+		if (buf) {
+			unsigned long const out = outBase * -15;
+			*buf += out - prevOut_;
+			prevOut_ = out;
+		}
 		cc = end;
 		while (lengthCounter_.counter() <= cc) {
 			updateWaveCounter(lengthCounter_.counter());

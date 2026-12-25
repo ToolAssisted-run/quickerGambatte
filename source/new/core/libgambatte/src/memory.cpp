@@ -168,6 +168,19 @@ void Memory::loadState(SaveState const &state) {
 		std::fill_n(cart_.vramdata() + vrambank_size(), vrambank_size(), 0);
 }
 
+Memory::FrameEnd Memory::frameEnd(unsigned long const cc) const {
+	FrameEnd const end = { static_cast<long long>(intreq_.eventTime(intevent_blit)) - static_cast<long long>(cc), blanklcd_ };
+	return end;
+}
+
+void Memory::setFrameEnd(FrameEnd end, unsigned long const cc) {
+	if (end.cyclesLeft < 0 && static_cast<unsigned long>(-end.cyclesLeft) > cc)
+		end.cyclesLeft += lcd_cycles_per_frame << isDoubleSpeed(); // as setEndtime() is about to do
+
+	intreq_.setEventTime<intevent_blit>(static_cast<unsigned long>(static_cast<long long>(cc) + end.cyclesLeft));
+	blanklcd_ = end.blank;
+}
+
 void Memory::setEndtime(unsigned long cc, unsigned long inc) {
 	if (intreq_.eventTime(intevent_blit) <= cc) {
 		intreq_.setEventTime<intevent_blit>(intreq_.eventTime(intevent_blit)
@@ -917,7 +930,7 @@ void Memory::nontrivial_ff_write(unsigned const p, unsigned data, unsigned long 
 		if (intreq_.eventTime(intevent_serial) != disabled_time
 				&& intreq_.eventTime(intevent_serial) > cc) {
 			unsigned long const t = intreq_.eventTime(intevent_serial);
-			unsigned long const n = ioamhram_[0x102] & isCgb() * 2
+			unsigned long const n = ioamhram_[0x102] & (isCgb() & !isCgbDmg()) * 2
 				? t + (cc - t) % 8 - 2 * ((cc - t) & 4)
 				: t + (cc - t) % 0x100 - 2 * ((cc - t) & 0x80);
 			intreq_.setEventTime<intevent_serial>(std::max(cc, n));

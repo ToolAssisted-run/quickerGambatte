@@ -329,6 +329,19 @@ public:
 	bool loadState(char const *stateBuf, std::size_t size);
 
 	/**
+	  * Fast in-memory states for search. Same content as saveState(), stored as one flat block.
+	  * They can be loaded into any GB instance running the same ROM with the same load flags,
+	  * in the same build. They are not a file format: the layout can change between builds.
+	  */
+	typedef void (*StateWriter)(void *ctx, void const *data, std::size_t size);
+	typedef void (*StateReader)(void *ctx, void *data, std::size_t size);
+	std::size_t fastStateSize();
+	/** Passes the state to 'write' piece by piece, straight from emulator memory. */
+	void saveFastState(StateWriter write, void *ctx);
+	/** Reads the same pieces back in the same order, straight into emulator memory. */
+	void loadFastState(StateReader read, void *ctx);
+
+	/**
 	  * Selects which state slot to save state to or load state from.
 	  * There are 10 such slots, numbered from 0 to 9 (periodically extended for all n).
 	  */

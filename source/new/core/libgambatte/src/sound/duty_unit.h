@@ -42,6 +42,7 @@ public:
 	void loadState(SaveState::SPU::Duty const &dstate, unsigned nr1, unsigned nr4, unsigned long cc);
 	void killCounter();
 	void reviveCounter(unsigned long cc);
+	void skipTo(unsigned long cc);
 
 	//intended for use by SweepUnit only.
 	unsigned freq() const { return 2048 - (period_ >> 1); }

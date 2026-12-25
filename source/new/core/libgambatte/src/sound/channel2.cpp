@@ -119,6 +119,17 @@ void Channel2::update(uint_least32_t *buf, unsigned long const soBaseVol, unsign
 	unsigned long const outBase = envelopeUnit_.dacIsOn() ? soBaseVol & soMask_ : 0;
 	unsigned long const outLow = outBase * -15;
 
+	// No buffer: run only the events that software can observe, without making samples.
+	while (!buf && cc < end) {
+		cc = std::min(nextEventUnit->counter(), end);
+		if (nextEventUnit->counter() == cc) {
+			nextEventUnit->event();
+			setEvent();
+		}
+	}
+	if (!buf)
+		dutyUnit_.skipTo(cc);
+
 	while (cc < end) {
 		unsigned long const outHigh = master_
 			? outBase * (envelopeUnit_.getVolume() * 2l - 15)
