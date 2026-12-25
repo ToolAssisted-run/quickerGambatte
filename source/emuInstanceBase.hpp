@@ -96,7 +96,7 @@ class EmuInstanceBase
     bool systemTypeRecognized = false;
     if (_systemType == "Gameboy") { systemTypeRecognized = true; }
     if (_systemType == "Gameboy Color") { romLoadFlags |= gambatte::GB::LoadFlag::CGB_MODE; systemTypeRecognized = true; }
-    if (_systemType == "Gameboy Advance") { romLoadFlags |= gambatte::GB::LoadFlag::GBA_FLAG; systemTypeRecognized = true; }
+    if (_systemType == "Gameboy Advance") { romLoadFlags |= gambatte::GB::LoadFlag::CGB_MODE | gambatte::GB::LoadFlag::GBA_FLAG; systemTypeRecognized = true; }
     if (systemTypeRecognized == false) JAFFAR_THROW_LOGIC("Could not recognize system type: %s\n", _systemType.c_str());
 
     // Set input getter
