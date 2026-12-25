@@ -930,7 +930,7 @@ void Memory::nontrivial_ff_write(unsigned const p, unsigned data, unsigned long 
 		if (intreq_.eventTime(intevent_serial) != disabled_time
 				&& intreq_.eventTime(intevent_serial) > cc) {
 			unsigned long const t = intreq_.eventTime(intevent_serial);
-			unsigned long const n = ioamhram_[0x102] & isCgb() * 2
+			unsigned long const n = ioamhram_[0x102] & (isCgb() & !isCgbDmg()) * 2
 				? t + (cc - t) % 8 - 2 * ((cc - t) & 4)
 				: t + (cc - t) % 0x100 - 2 * ((cc - t) & 0x80);
 			intreq_.setEventTime<intevent_serial>(std::max(cc, n));
